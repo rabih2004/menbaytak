@@ -1,0 +1,20 @@
+# Secrets (each app also has its own .gitignore)
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p8
+*.p12
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+vendor/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
