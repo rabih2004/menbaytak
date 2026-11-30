@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderResource;
 use App\Models\Kitchen;
 use App\Models\Order;
+use App\Services\Business\BuyerContext;
 use App\Services\Orders\OrderService;
 use App\Services\Payments\PaymentService;
 use App\Services\Pricing\OrderPricer;
@@ -25,28 +26,33 @@ class OrderController extends Controller
     public function quote(Request $request, OrderPricer $pricer): JsonResponse
     {
         $data = $this->validateCart($request);
-        $address = isset($data['address_id']) ? $request->user()->addresses()->findOrFail($data['address_id']) : null;
+        $buyer = BuyerContext::resolve($request->user(), $data['branch_id'] ?? null);
+        $address = ! $buyer && isset($data['address_id']) ? $request->user()->addresses()->findOrFail($data['address_id']) : null;
 
         $quote = $pricer->quote(
             kitchen: Kitchen::findOrFail($data['kitchen_id']),
             items: $data['items'],
             fulfilment: Fulfilment::from($data['fulfilment']),
-            lat: $address?->lat,
-            lng: $address?->lng,
+            lat: $buyer?->branch->lat ?? $address?->lat,
+            lng: $buyer?->branch->lng ?? $address?->lng,
             couponCode: $data['coupon'] ?? null,
             tip: (float) ($data['tip'] ?? 0),
             customer: $request->user(),
             scheduledFor: isset($data['scheduled_for']) ? Carbon::parse($data['scheduled_for']) : null,
+            company: $buyer?->company,
         );
 
-        return response()->json(['data' => $quote->toArray()]);
+        $extra = $buyer ? ['credit_available' => $buyer->company->availableCredit()] : [];
+
+        return response()->json(['data' => $quote->toArray() + $extra]);
     }
 
     public function store(Request $request, PaymentService $payments): JsonResponse
     {
         $data = $this->validateCart($request) + $request->validate([
-            'payment_method' => ['required', Rule::in(['cash', 'whish', 'card', 'wallet'])],
+            'payment_method' => ['required', Rule::in(['cash', 'whish', 'card', 'wallet', 'credit'])],
             'notes' => ['nullable', 'string', 'max:500'],
+            'po_number' => ['nullable', 'string', 'max:50'],
             'leave_at_door' => ['sometimes', 'boolean'],
         ]);
 
@@ -149,10 +155,13 @@ class OrderController extends Controller
         return $request->validate([
             'kitchen_id' => ['required', 'integer', 'exists:kitchens,id'],
             'fulfilment' => ['required', Rule::enum(Fulfilment::class)],
-            'address_id' => ['required_if:fulfilment,delivery', 'nullable', 'integer'],
-            'items' => ['required', 'array', 'min:1', 'max:50'],
+            // Consumers deliver to a saved address; business buyers to one of their branches
+            'branch_id' => ['nullable', 'integer'],
+            'address_id' => [Rule::requiredIf(fn () => $request->input('fulfilment') === 'delivery' && ! $request->filled('branch_id')), 'nullable', 'integer'],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.dish_id' => ['required', 'integer'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            // Wholesale quantities for business buyers
+            'items.*.quantity' => ['required', 'integer', 'min:1', $request->filled('branch_id') ? 'max:10000' : 'max:50'],
             'items.*.option_value_ids' => ['sometimes', 'array'],
             'items.*.option_value_ids.*' => ['integer'],
             'items.*.notes' => ['nullable', 'string', 'max:255'],

@@ -58,6 +58,8 @@ class OrderResource extends JsonResource
             'discount' => $this->price($this->discount),
             'delivery_fee' => $this->price($this->delivery_fee),
             'tip' => $this->price($this->tip),
+            'tax_rate' => (float) $this->tax_rate,
+            'tax' => $this->price($this->tax),
             'total' => $this->price($this->total),
             'total_lbp' => $this->totalInLbp(),
             'exchange_rate' => $this->exchange_rate,
@@ -84,6 +86,21 @@ class OrderResource extends JsonResource
                 'area' => $this->kitchen->area,
                 'lat' => $this->kitchen->lat,
                 'lng' => $this->kitchen->lng,
+            ]),
+            // Business orders: which account and branch, the buyer's PO and the invoice
+            'business' => $this->when($this->company_id !== null, fn () => [
+                'company_id' => $this->company_id,
+                'company' => $this->company?->name,
+                'branch_id' => $this->branch_id,
+                'branch' => $this->branch?->name,
+                'po_number' => $this->po_number,
+                'invoice' => $this->viewer === 'customer' && $this->invoice ? [
+                    'id' => $this->invoice->id,
+                    'number' => $this->invoice->number,
+                    'status' => $this->invoice->status,
+                    'balance_due' => $this->invoice->balanceDue(),
+                    'due_at' => $this->invoice->due_at?->toDateString(),
+                ] : null,
             ]),
             'customer' => $this->when($this->viewer !== 'customer' && $this->relationLoaded('customer'), fn () => [
                 'name' => strtok($this->customer->name ?: '—', ' '),

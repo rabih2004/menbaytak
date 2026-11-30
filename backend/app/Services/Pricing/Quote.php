@@ -6,6 +6,7 @@ use App\Models\Coupon;
 use App\Models\Dish;
 use App\Models\Kitchen;
 use App\Models\OptionValue;
+use App\Models\PriceList;
 use App\Models\Zone;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,9 @@ final class Quote implements Arrayable
         public readonly ?Coupon $coupon,
         public readonly ?Carbon $scheduledFor,
         public readonly ?float $exchangeRate,
+        public readonly float $taxRate = 0,
+        public readonly float $tax = 0,
+        public readonly ?PriceList $priceList = null,
     ) {}
 
     public function toArray(): array
@@ -51,6 +55,8 @@ final class Quote implements Arrayable
             'delivery_fee' => $this->deliveryFee,
             'fee_breakdown' => $this->feeBreakdown,
             'tip' => $this->tip,
+            'tax_rate' => $this->taxRate,
+            'tax' => $this->tax,
             'total' => $this->total,
             'total_lbp' => $this->exchangeRate ? (int) round($this->total * $this->exchangeRate) : null,
             'exchange_rate' => $this->exchangeRate,
@@ -58,6 +64,7 @@ final class Quote implements Arrayable
             'estimated_minutes' => $this->travelMinutes !== null ? $this->travelMinutes + $this->kitchen->default_prep_minutes : null,
             'coupon' => $this->coupon?->code,
             'scheduled_for' => $this->scheduledFor?->toIso8601String(),
+            'price_list' => $this->priceList?->name,
             'currency' => 'USD',
         ];
     }

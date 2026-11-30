@@ -73,6 +73,7 @@ return [
         'omt' => 'OMT',
         'bank_transfer' => 'Bank transfer',
         'manual' => 'Manual record',
+        'credit' => 'On account (credit)',
     ],
     'payment_status' => [
         'pending' => 'Pending',
@@ -124,6 +125,9 @@ return [
         'platform_promotions' => 'Platform-funded discounts',
         'gateway_whish' => 'Whish receivable',
         'gateway_card' => 'Card receivable',
+        'gateway_bank' => 'Bank receipts',
+        'company_receivable' => 'Business account balance',
+        'tax_payable' => 'Tax payable',
     ],
     'payout_status' => [
         'pending' => 'Pending',
@@ -175,5 +179,21 @@ return [
         'driver' => 'Driver',
         'admin' => 'Admin',
         'system' => 'System',
+    ],
+    'company_status' => [
+        'pending' => 'Pending approval',
+        'active' => 'Active',
+        'suspended' => 'Suspended',
+    ],
+    'company_type' => [
+        'supermarket' => 'Supermarket',
+        'restaurant' => 'Restaurant',
+        'cloud_kitchen' => 'Cloud kitchen',
+        'other' => 'Other business',
+    ],
+    'company_role' => [
+        'owner' => 'Owner',
+        'buyer' => 'Buyer',
+        'viewer' => 'Viewer',
     ],
 ];

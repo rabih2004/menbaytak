@@ -151,6 +151,17 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasMany(Order::class, 'customer_id');
     }
 
+    /** Business accounts this person buys for (B2B). */
+    public function companyMemberships(): HasMany
+    {
+        return $this->hasMany(CompanyMember::class);
+    }
+
+    public function membershipOf(int $companyId): ?CompanyMember
+    {
+        return $this->companyMemberships()->where('company_id', $companyId)->first();
+    }
+
     public function carts(): HasMany
     {
         return $this->hasMany(Cart::class);

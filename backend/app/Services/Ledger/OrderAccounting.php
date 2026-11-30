@@ -6,13 +6,15 @@ use App\Enums\PaymentMethod;
 use App\Enums\WalletType;
 use App\Models\Order;
 use App\Models\Refund;
+use App\Services\Business\BusinessBilling;
 
 /**
  * Turns order events into balanced ledger postings.
  *
- * total = subtotal − discount + delivery_fee + tip
+ * total = subtotal − discount + delivery_fee + tip + tax
  * discount = kitchen-funded part + platform-funded part
  * kitchen share = subtotal − kitchen-funded discount − platform commission
+ * tax is always owed to the tax authority (tax_payable), whoever collected it
  */
 class OrderAccounting
 {
@@ -28,6 +30,8 @@ class OrderAccounting
         $driverPay = (float) $order->delivery_fee + (float) $order->tip;
         $driver = $order->usesPlatformDriver() ? $order->delivery?->driver : null;
 
+        $tax = (float) $order->tax;
+
         $kitchenWallet = $this->ledger->wallet($order->kitchen, WalletType::KitchenEarnings);
         $revenue = $this->ledger->platform(WalletType::PlatformRevenue);
         $promotions = $this->ledger->platform(WalletType::PlatformPromotions);
@@ -35,11 +39,22 @@ class OrderAccounting
         $lines = [
             LedgerLine::make($revenue, $commission, 'Commission'),
             LedgerLine::make($promotions, -$platformFunded, 'Platform-funded discount'),
+            LedgerLine::make($this->ledger->platform(WalletType::TaxPayable), $tax, 'Tax collected'),
         ];
 
         if ($order->payment_method === PaymentMethod::Cash && ! $driver) {
-            // Pickup or kitchen's own delivery: the kitchen already holds the customer's cash
-            $lines[] = LedgerLine::make($kitchenWallet, -$commission + $platformFunded, 'Cash collected by kitchen');
+            // Pickup or kitchen's own delivery: the kitchen already holds the customer's cash (tax included)
+            $lines[] = LedgerLine::make($kitchenWallet, -$commission + $platformFunded - $tax, 'Cash collected by kitchen');
+        } elseif ($order->payment_method === PaymentMethod::Credit) {
+            // Business on account: it now owes the full total; kitchen and driver are paid as usual
+            $lines[] = LedgerLine::make($this->ledger->wallet($order->company, WalletType::CompanyReceivable), -(float) $order->total, 'Invoiced on account');
+            $lines[] = LedgerLine::make($kitchenWallet, $kitchenShare, 'Order earnings');
+
+            if ($driver) {
+                $lines[] = LedgerLine::make($this->ledger->wallet($driver, WalletType::DriverEarnings), $driverPay, 'Delivery fee and tip');
+            } else {
+                $lines[] = LedgerLine::make($kitchenWallet, $driverPay, 'Own delivery fee and tip');
+            }
         } elseif ($order->payment_method === PaymentMethod::Cash) {
             // Platform driver collected cash; keeps fee and tip, owes the rest
             $driverCash = $this->ledger->wallet($driver, WalletType::DriverCash);
@@ -81,6 +96,13 @@ class OrderAccounting
     public function recordRefund(Refund $refund): void
     {
         $order = $refund->order;
+
+        if ($order->isOnCredit() && $order->company) {
+            app(BusinessBilling::class)->creditRefund($refund);
+
+            return;
+        }
+
         $amount = (float) $refund->amount;
 
         $funder = match ($refund->funded_by) {

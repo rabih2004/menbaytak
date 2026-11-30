@@ -77,8 +77,22 @@ Store builds: `eas build --profile production` (one listing per store); `preview
 | Customer (app) | phone `+96170000301`, OTP `123456` |
 | Kitchen owners (app) | `+96170000101`, `+96170000102`, `+96170000103`, OTP `123456` |
 | Driver (app) | `+96170000201`, OTP `123456` |
+| Business buyer (app, B2B) | `+96170000401`, OTP `123456` — owner of "Beit Beirut Restaurants" |
 
 The fixed OTP only works when `APP_ENV=local` and `OTP_DEV_FIXED_CODE` is set. Codes are also written to `storage/logs/laravel.log`.
+
+## Business (B2B) buying — `b2b` branch
+
+Supermarkets, restaurants and cloud kitchens buy through **business accounts**. The backend is built on this branch; the website and app screens for it come next.
+
+- **Accounts, branches, people.** A business registers itself (`POST /api/v1/business`) and stays *pending* until staff approve it in the admin under **Customers → Business accounts**. Each account has delivery **branches** and **people** with a role: `owner` (manages everything), `buyer` (orders) or `viewer` (read-only), optionally limited to one branch.
+- **Ordering.** The normal `POST /api/v1/orders` (and `/orders/quote`) with a `branch_id` instead of an `address_id`: the order goes to that branch, carries an optional `po_number`, and allows quantities up to 10,000 per line.
+- **Price lists.** Under **Pricing → Price lists**: contract prices per product with quantity tiers (e.g. 1+ at $4.00, 50+ at $3.60), plus a default discount for unlisted products. A running promotion still wins if cheaper.
+- **Credit.** `payment_method: credit` is offered when the account has a credit limit. Open credit orders reserve credit; an overdue invoice blocks new credit orders (`business.block_credit_when_overdue`).
+- **Tax.** `tax.rate` in Platform rules (default 0) is added to goods + delivery after discounts, on every order; business accounts can be tax-exempt. Tax is posted to the `tax_payable` ledger wallet.
+- **Invoices and statements.** Each delivered business order gets an invoice (due after the account's payment terms). Staff record full or partial payments from the account page or **Finance → Invoices**; payments go to the oldest open invoices first. The account statement (opening balance, charges, payments, closing balance) is in the admin and at `GET /api/v1/business/{id}/statement?from=&to=`.
+
+Other endpoints: `GET /business`, `GET /business/{id}`, `…/branches`, `…/members`, `…/prices?kitchen_id=`, `…/orders`, `…/invoices`, `…/invoices/{invoice}`.
 
 ## Keys and secrets
 

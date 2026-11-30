@@ -2,17 +2,22 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CompanyRole;
+use App\Enums\CompanyStatus;
+use App\Enums\CompanyType;
 use App\Enums\DriverStatus;
 use App\Enums\KitchenStatus;
 use App\Enums\KycStatus;
 use App\Models\Allergen;
 use App\Models\Badge;
 use App\Models\Category;
+use App\Models\Company;
 use App\Models\Cuisine;
 use App\Models\DietaryTag;
 use App\Models\Driver;
 use App\Models\Kitchen;
 use App\Models\Plan;
+use App\Models\PriceList;
 use App\Models\User;
 use App\Models\Zone;
 use App\Services\Billing\SubscriptionService;
@@ -184,11 +189,49 @@ class DemoSeeder extends Seeder
             ]);
         }
 
+        $this->business();
+
         // Staff accounts for each admin role (password: password)
         foreach (['operations', 'support', 'finance', 'content', 'kyc_reviewer'] as $role) {
             $staff = User::firstOrCreate(['email' => "{$role}@menbaytak.test"], ['name' => ucfirst(str_replace('_', ' ', $role)), 'password' => 'password']);
             $staff->forceFill(['is_staff' => true])->save();
             $staff->syncRoles([$role]);
         }
+    }
+
+    /** A restaurant group buying on credit for two branches, at a contract price list. */
+    protected function business(): void
+    {
+        $kitchen = Kitchen::where('slug', 'um-alis-kitchen')->first();
+
+        $list = PriceList::firstOrCreate(['name' => 'Restaurants — standard'], ['default_discount_percent' => 5]);
+
+        if ($kitchen && ! $list->items()->exists()) {
+            foreach ($kitchen->dishes()->take(2)->get() as $dish) {
+                $list->items()->create(['dish_id' => $dish->id, 'min_quantity' => 1, 'price' => round((float) $dish->price * 0.9, 2)]);
+                $list->items()->create(['dish_id' => $dish->id, 'min_quantity' => 20, 'price' => round((float) $dish->price * 0.8, 2)]);
+            }
+        }
+
+        $company = Company::firstOrCreate(['name' => 'Beit Beirut Restaurants'], [
+            'legal_name' => 'Beit Beirut SAL',
+            'type' => CompanyType::Restaurant,
+            'tax_number' => '1234567-601',
+            'status' => CompanyStatus::Active,
+            'price_list_id' => $list->id,
+            'credit_limit' => 500,
+            'payment_terms_days' => 30,
+            'approved_at' => now(),
+        ]);
+
+        if (! $company->branches()->exists()) {
+            $company->branches()->create(['name' => 'Hamra branch', 'area' => 'Hamra', 'street' => 'Makdessi St', 'lat' => 33.8975, 'lng' => 35.4805, 'contact_name' => 'Rami', 'contact_phone' => '+96170000402']);
+            $company->branches()->create(['name' => 'Verdun branch', 'area' => 'Verdun', 'street' => 'Rashid Karami St', 'lat' => 33.8880, 'lng' => 35.4830, 'contact_name' => 'Lina', 'contact_phone' => '+96170000403']);
+        }
+
+        // Business buyer (app): +96170000401
+        $buyer = User::firstOrCreate(['phone' => '+96170000401'], ['name' => 'Rami Saad', 'phone_verified_at' => now()]);
+        $buyer->assignRole('customer');
+        $company->memberships()->firstOrCreate(['user_id' => $buyer->id], ['role' => CompanyRole::Owner]);
     }
 }

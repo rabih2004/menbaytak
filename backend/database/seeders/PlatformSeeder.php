@@ -52,6 +52,8 @@ class PlatformSeeder extends Seeder
             'drivers' => ['operations', 'support'],
             'kyc_review' => ['kyc_reviewer'],
             'customers' => ['operations', 'support'],
+            'business_accounts' => ['operations', 'support', 'finance'],
+            'price_lists' => ['operations', 'finance'],
             'orders' => ['operations', 'support', 'finance'],
             'refunds' => ['support', 'finance'],
             'catalogue' => ['content', 'operations'],

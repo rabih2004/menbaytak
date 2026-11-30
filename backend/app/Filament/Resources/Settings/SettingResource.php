@@ -42,7 +42,7 @@ class SettingResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $known = collect(Arr::dot(config('menbaytak')))
-            ->filter(fn ($v, $k) => is_scalar($v) && preg_match('/^(orders|dispatch|drivers|reviews|kyc|subscriptions|payouts)\./', $k))
+            ->filter(fn ($v, $k) => is_scalar($v) && preg_match('/^(orders|dispatch|drivers|reviews|kyc|subscriptions|payouts|tax|business)\./', $k))
             ->mapWithKeys(fn ($v, $k) => [$k => "{$k}  (default: {$v})"]);
 
         return $schema->components([

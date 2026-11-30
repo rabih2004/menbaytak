@@ -56,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
             'feature_flag' => Models\FeatureFlag::class,
             'ticket' => Models\Ticket::class,
             'delivery' => Models\Delivery::class,
+            'company' => Models\Company::class,
+            'company_branch' => Models\CompanyBranch::class,
+            'price_list' => Models\PriceList::class,
         ]);
 
         $this->configureRateLimiting();

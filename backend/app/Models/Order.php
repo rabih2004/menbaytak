@@ -38,6 +38,8 @@ class Order extends Model
             'discount' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
             'tip' => 'decimal:2',
+            'tax_rate' => 'decimal:2',
+            'tax' => 'decimal:2',
             'platform_commission' => 'decimal:2',
             'total' => 'decimal:2',
             'scheduled_for' => 'datetime',
@@ -73,6 +75,27 @@ class Order extends Model
     public function kitchen(): BelongsTo
     {
         return $this->belongsTo(Kitchen::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(CompanyBranch::class);
+    }
+
+    public function priceList(): BelongsTo
+    {
+        return $this->belongsTo(PriceList::class);
+    }
+
+    /** Invoice issued on delivery (business orders). */
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class)->where('type', 'order');
     }
 
     public function zone(): BelongsTo
@@ -140,6 +163,16 @@ class Order extends Model
     public function isCash(): bool
     {
         return $this->payment_method === PaymentMethod::Cash;
+    }
+
+    public function isOnCredit(): bool
+    {
+        return $this->payment_method === PaymentMethod::Credit;
+    }
+
+    public function isBusiness(): bool
+    {
+        return $this->company_id !== null;
     }
 
     /** Amount the driver must collect at the door. */

@@ -19,6 +19,7 @@ class Invoice extends Model
             'discount' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
+            'amount_paid' => 'decimal:2',
             'exchange_rate' => 'float',
             'period_start' => 'datetime',
             'period_end' => 'datetime',
@@ -40,5 +41,20 @@ class Invoice extends Model
     public function payments(): MorphMany
     {
         return $this->morphMany(Payment::class, 'payable');
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function balanceDue(): float
+    {
+        return round(max(0, (float) $this->total - (float) $this->amount_paid), 2);
+    }
+
+    public function isOverdue(): bool
+    {
+        return $this->status === 'open' && $this->due_at?->isPast();
     }
 }

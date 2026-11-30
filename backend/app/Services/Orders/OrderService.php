@@ -13,12 +13,15 @@ use App\Jobs\AutoRejectOrder;
 use App\Jobs\StartDispatch;
 use App\Models\Address;
 use App\Models\Block;
+use App\Models\Company;
 use App\Models\Dish;
 use App\Models\DishAvailability;
 use App\Models\FeatureFlag;
 use App\Models\Kitchen;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Business\BusinessBilling;
+use App\Services\Business\BuyerContext;
 use App\Services\Ledger\OrderAccounting;
 use App\Services\Pricing\OrderPricer;
 use App\Services\Pricing\Quote;
@@ -40,8 +43,11 @@ class OrderService
     // ---- Placing --------------------------------------------------------
 
     /**
-     * @param  array{kitchen_id: int, items: array, fulfilment: string, address_id?: ?int, payment_method: string,
-     *               coupon?: ?string, tip?: float, notes?: ?string, scheduled_for?: ?string, leave_at_door?: bool, source?: string}  $data
+     * A business buyer passes branch_id: the order is delivered to that branch, priced at the
+     * company's price list and may be paid on credit.
+     *
+     * @param  array{kitchen_id: int, items: array, fulfilment: string, address_id?: ?int, branch_id?: ?int, payment_method: string,
+     *               coupon?: ?string, tip?: float, notes?: ?string, po_number?: ?string, scheduled_for?: ?string, leave_at_door?: bool, source?: string}  $data
      */
     public function place(User $customer, array $data): Order
     {
@@ -49,24 +55,26 @@ class OrderService
         $fulfilment = Fulfilment::from($data['fulfilment']);
         $method = PaymentMethod::from($data['payment_method']);
         $scheduledFor = ! empty($data['scheduled_for']) ? Carbon::parse($data['scheduled_for']) : null;
+        $buyer = BuyerContext::resolve($customer, $data['branch_id'] ?? null);
         $address = null;
 
-        if ($fulfilment === Fulfilment::Delivery) {
+        if ($fulfilment === Fulfilment::Delivery && ! $buyer) {
             $address = $customer->addresses()->findOrFail($data['address_id'] ?? 0);
         }
 
-        $this->assertCustomerMayUse($customer, $method, $kitchen);
+        $this->assertCustomerMayUse($customer, $method, $kitchen, $buyer);
 
         $quote = $this->pricer->quote(
             kitchen: $kitchen,
             items: $data['items'],
             fulfilment: $fulfilment,
-            lat: $address?->lat,
-            lng: $address?->lng,
+            lat: $buyer?->branch->lat ?? $address?->lat,
+            lng: $buyer?->branch->lng ?? $address?->lng,
             couponCode: $data['coupon'] ?? null,
             tip: (float) ($data['tip'] ?? 0),
             customer: $customer,
             scheduledFor: $scheduledFor,
+            company: $buyer?->company,
         );
 
         if ($method === PaymentMethod::Cash && $this->isNewCashRisk($customer, $quote->total)) {
@@ -77,7 +85,13 @@ class OrderService
             throw ValidationException::withMessages(['payment_method' => __('api/orders.wallet_insufficient')]);
         }
 
-        $order = DB::transaction(fn () => $this->createOrder($customer, $kitchen, $quote, $fulfilment, $method, $address, $data));
+        $order = DB::transaction(function () use ($customer, $kitchen, $quote, $fulfilment, $method, $address, $data, $buyer) {
+            if ($method === PaymentMethod::Credit) {
+                $this->assertCreditAvailable($buyer->company, $quote->total);
+            }
+
+            return $this->createOrder($customer, $kitchen, $quote, $fulfilment, $method, $address, $data, $buyer);
+        });
 
         if ($order->status === OrderStatus::Placed) {
             $this->notifyPlaced($order);
@@ -86,8 +100,10 @@ class OrderService
         return $order;
     }
 
-    protected function createOrder(User $customer, Kitchen $kitchen, Quote $quote, Fulfilment $fulfilment, PaymentMethod $method, ?Address $address, array $data): Order
+    protected function createOrder(User $customer, Kitchen $kitchen, Quote $quote, Fulfilment $fulfilment, PaymentMethod $method, ?Address $address, array $data, ?BuyerContext $buyer = null): Order
     {
+        $branch = $fulfilment === Fulfilment::Delivery ? $buyer?->branch : null;
+
         $this->reserveCapacity($quote);
 
         // Paid online: the kitchen sees the order only after the provider confirms payment
@@ -101,6 +117,8 @@ class OrderService
         $order = Order::create([
             'number' => $this->nextNumber(),
             'customer_id' => $customer->id,
+            'company_id' => $buyer?->company->id,
+            'branch_id' => $buyer?->branch->id,
             'kitchen_id' => $kitchen->id,
             'zone_id' => $quote->zone?->id,
             'status' => $status,
@@ -109,9 +127,9 @@ class OrderService
             'scheduled_for' => $quote->scheduledFor,
             'leave_at_door' => (bool) ($data['leave_at_door'] ?? false),
             'address_id' => $address?->id,
-            'address_snapshot' => $address?->snapshot(),
-            'lat' => $address?->lat,
-            'lng' => $address?->lng,
+            'address_snapshot' => $branch?->snapshot() ?? $address?->snapshot(),
+            'lat' => $branch?->lat ?? $address?->lat,
+            'lng' => $branch?->lng ?? $address?->lng,
             'distance_km' => $quote->distanceKm,
             'currency' => 'USD',
             'exchange_rate' => $quote->exchangeRate,
@@ -120,12 +138,16 @@ class OrderService
             'discount_funded_by' => $quote->discountFundedBy,
             'delivery_fee' => $quote->deliveryFee,
             'tip' => $quote->tip,
+            'tax_rate' => $quote->taxRate,
+            'tax' => $quote->tax,
+            'price_list_id' => $quote->priceList?->id,
             'platform_commission' => $this->commission($kitchen, $quote->subtotal),
             'total' => $quote->total,
             'coupon_id' => $quote->coupon?->id,
             'payment_method' => $method,
             'payment_status' => PaymentStatus::Pending,
             'notes' => $data['notes'] ?? null,
+            'po_number' => $buyer ? ($data['po_number'] ?? null) : null,
             'pickup_code' => (string) random_int(100000, 999999),
             'delivery_pin' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
             'source' => $data['source'] ?? 'app',
@@ -387,6 +409,10 @@ class OrderService
             }
 
             $this->accounting->recordDelivered($order);
+
+            if ($order->isBusiness()) {
+                app(BusinessBilling::class)->invoiceOrder($order->fresh());
+            }
         });
 
         return $order;
@@ -490,7 +516,7 @@ class OrderService
         return round($subtotal * ((float) ($kitchen->plan()?->commission_rate ?? 0)) / 100, 2);
     }
 
-    protected function assertCustomerMayUse(User $customer, PaymentMethod $method, Kitchen $kitchen): void
+    protected function assertCustomerMayUse(User $customer, PaymentMethod $method, Kitchen $kitchen, ?BuyerContext $buyer = null): void
     {
         if (! $customer->isActive()) {
             throw ValidationException::withMessages(['account' => __('auth.account_suspended')]);
@@ -513,9 +539,28 @@ class OrderService
         if (FeatureFlag::enabled('card_payments')) {
             $enabled[] = PaymentMethod::Card;
         }
+        if ($buyer?->company->allowsCredit()) {
+            $enabled[] = PaymentMethod::Credit;
+        }
 
         if (! in_array($method, $enabled, true)) {
             throw ValidationException::withMessages(['payment_method' => __('validation.in', ['attribute' => 'payment_method'])]);
+        }
+    }
+
+    /** Runs inside the order transaction with the company row locked, so two buyers cannot overspend the limit together. */
+    protected function assertCreditAvailable(Company $company, float $total): void
+    {
+        $company = Company::whereKey($company->id)->lockForUpdate()->firstOrFail();
+
+        if (platform('business.block_credit_when_overdue', true) && $company->hasOverdueInvoices()) {
+            throw ValidationException::withMessages(['payment_method' => __('api/business.credit_overdue')]);
+        }
+
+        if ($company->availableCredit() < $total) {
+            throw ValidationException::withMessages(['payment_method' => __('api/business.credit_insufficient', [
+                'available' => money($company->availableCredit()),
+            ])]);
         }
     }
 

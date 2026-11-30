@@ -97,6 +97,18 @@ return [
         'default_grace_days' => 5,
     ],
 
+    // Added on top of prices (goods + delivery − discounts). 0 = no tax line. Business accounts can be tax-exempt.
+    'tax' => [
+        'rate' => 0,
+        'name' => 'VAT',
+    ],
+
+    // Business (B2B) buying
+    'business' => [
+        'default_payment_terms_days' => 30,
+        'block_credit_when_overdue' => true, // no new credit orders while an invoice is past due
+    ],
+
     'payments' => [
         'pending_minutes' => 20, // unpaid online orders are cancelled after this
     ],

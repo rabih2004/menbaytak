@@ -63,6 +63,24 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::apiResource('addresses', Customer\AddressController::class)->except('show')->parameters(['addresses' => 'id']);
             Route::post('addresses/{id}', [Customer\AddressController::class, 'update']); // multipart voice note
 
+            // Business (B2B) accounts: orders go through POST /orders with a branch_id
+            Route::prefix('business')->controller(Customer\BusinessController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::post('/', 'store');
+                Route::get('{company}', 'show');
+                Route::post('{company}/branches', 'storeBranch');
+                Route::put('{company}/branches/{branch}', 'updateBranch');
+                Route::get('{company}/members', 'members');
+                Route::post('{company}/members', 'addMember');
+                Route::put('{company}/members/{member}', 'updateMember');
+                Route::delete('{company}/members/{member}', 'removeMember');
+                Route::get('{company}/prices', 'prices');
+                Route::get('{company}/orders', 'orders');
+                Route::get('{company}/invoices', 'invoices');
+                Route::get('{company}/invoices/{invoice}', 'showInvoice');
+                Route::get('{company}/statement', 'statement');
+            });
+
             Route::post('orders/quote', [Customer\OrderController::class, 'quote']);
             Route::get('orders', [Customer\OrderController::class, 'index']);
             Route::post('orders', [Customer\OrderController::class, 'store']);

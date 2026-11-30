@@ -17,6 +17,7 @@ enum PaymentMethod: string implements HasColor, HasLabel
     case Omt = 'omt';
     case BankTransfer = 'bank_transfer';
     case Manual = 'manual';
+    case Credit = 'credit'; // B2B: on account, invoiced on delivery
 
     public function getColor(): string
     {
@@ -28,6 +29,7 @@ enum PaymentMethod: string implements HasColor, HasLabel
             self::Omt => 'warning',
             self::BankTransfer => 'gray',
             self::Manual => 'gray',
+            self::Credit => 'warning',
         };
     }
 }

@@ -19,6 +19,9 @@ enum WalletType: string implements HasColor, HasLabel
     case PlatformPromotions = 'platform_promotions';
     case GatewayWhish = 'gateway_whish';
     case GatewayCard = 'gateway_card';
+    case GatewayBank = 'gateway_bank';
+    case CompanyReceivable = 'company_receivable'; // negative = the business owes the platform
+    case TaxPayable = 'tax_payable';
 
     public function getColor(): string
     {
@@ -32,6 +35,9 @@ enum WalletType: string implements HasColor, HasLabel
             self::PlatformPromotions => 'danger',
             self::GatewayWhish => 'gray',
             self::GatewayCard => 'gray',
+            self::GatewayBank => 'gray',
+            self::CompanyReceivable => 'warning',
+            self::TaxPayable => 'danger',
         };
     }
 }

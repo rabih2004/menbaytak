@@ -73,6 +73,7 @@ return [
         'omt' => 'OMT',
         'bank_transfer' => 'تحويل مصرفي',
         'manual' => 'تسجيل يدوي',
+        'credit' => 'على الحساب (آجل)',
     ],
     'payment_status' => [
         'pending' => 'قيد الانتظار',
@@ -124,6 +125,9 @@ return [
         'platform_promotions' => 'خصومات المنصة',
         'gateway_whish' => 'مستحقات ويش',
         'gateway_card' => 'مستحقات البطاقات',
+        'gateway_bank' => 'إيداعات مصرفية',
+        'company_receivable' => 'رصيد حساب الشركة',
+        'tax_payable' => 'ضريبة مستحقة',
     ],
     'payout_status' => [
         'pending' => 'قيد الانتظار',
@@ -175,5 +179,21 @@ return [
         'driver' => 'السائق',
         'admin' => 'الإدارة',
         'system' => 'النظام',
+    ],
+    'company_status' => [
+        'pending' => 'بانتظار الموافقة',
+        'active' => 'فعّال',
+        'suspended' => 'موقوف',
+    ],
+    'company_type' => [
+        'supermarket' => 'سوبرماركت',
+        'restaurant' => 'مطعم',
+        'cloud_kitchen' => 'مطبخ سحابي',
+        'other' => 'نشاط آخر',
+    ],
+    'company_role' => [
+        'owner' => 'مالك',
+        'buyer' => 'مشتري',
+        'viewer' => 'مشاهد',
     ],
 ];

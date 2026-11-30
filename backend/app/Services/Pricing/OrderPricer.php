@@ -5,11 +5,13 @@ namespace App\Services\Pricing;
 use App\Enums\CouponType;
 use App\Enums\Fulfilment;
 use App\Enums\OrderStatus;
+use App\Models\Company;
 use App\Models\Coupon;
 use App\Models\Dish;
 use App\Models\ExchangeRate;
 use App\Models\Kitchen;
 use App\Models\OptionValue;
+use App\Models\PriceList;
 use App\Models\Promotion;
 use App\Models\User;
 use App\Models\Zone;
@@ -42,13 +44,18 @@ class OrderPricer
         float $tip = 0,
         ?User $customer = null,
         ?Carbon $scheduledFor = null,
+        ?Company $company = null,
     ): Quote {
         $kitchen->loadMissing(['hours', 'zone']);
         $at = $scheduledFor ?? now();
 
         $this->assertKitchenCanTakeOrder($kitchen, $at, $scheduledFor);
 
-        $lines = $this->priceLines($kitchen, $items, $at);
+        // Business buyers pay their contract prices
+        $priceList = $company?->priceList;
+        $priceList = $priceList?->isCurrentlyValid($at) ? $priceList : null;
+
+        $lines = $this->priceLines($kitchen, $items, $at, $priceList);
         $subtotal = round(array_sum(array_column($lines, 'line_total')), 2);
 
         if ($subtotal < (float) $kitchen->min_order) {
@@ -88,7 +95,12 @@ class OrderPricer
         }
 
         $tip = round(max(0, $tip), 2);
-        $total = round($subtotal - $discount + $deliveryFee + $tip, 2);
+
+        // Tax on goods and delivery after discounts (tips are not taxed)
+        $taxRate = $company?->tax_exempt ? 0.0 : (float) platform('tax.rate', 0);
+        $tax = round(max(0, $subtotal - $discount + $deliveryFee) * $taxRate / 100, 2);
+
+        $total = round($subtotal - $discount + $deliveryFee + $tip + $tax, 2);
 
         return new Quote(
             kitchen: $kitchen,
@@ -106,6 +118,9 @@ class OrderPricer
             coupon: $coupon,
             scheduledFor: $scheduledFor,
             exchangeRate: ExchangeRate::current(),
+            taxRate: $taxRate,
+            tax: $tax,
+            priceList: $priceList,
         );
     }
 
@@ -133,7 +148,7 @@ class OrderPricer
     }
 
     /** @return list<array<string, mixed>> */
-    protected function priceLines(Kitchen $kitchen, array $items, Carbon $at): array
+    protected function priceLines(Kitchen $kitchen, array $items, Carbon $at, ?PriceList $priceList = null): array
     {
         if ($items === []) {
             $this->fail('items', __('api/orders.empty_cart'));
@@ -173,6 +188,12 @@ class OrderPricer
             $values = $this->resolveOptions($dish, $item['option_value_ids'] ?? [], $i);
             $optionsPrice = round($values->sum(fn (OptionValue $v) => (float) $v->price), 2);
             $unitPrice = $this->promotedPrice($dish, $promotions);
+
+            // Contract price, unless a running promotion is even cheaper
+            $contract = $priceList?->priceFor($dish, $qty);
+            if ($contract !== null) {
+                $unitPrice = round(min($unitPrice, $contract), 2);
+            }
 
             $lines[] = [
                 'dish' => $dish,
