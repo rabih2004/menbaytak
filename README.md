@@ -83,7 +83,20 @@ The fixed OTP only works when `APP_ENV=local` and `OTP_DEV_FIXED_CODE` is set. C
 
 ## Business (B2B) buying — `b2b` branch
 
-Supermarkets, restaurants and cloud kitchens buy through **business accounts**. The backend is built on this branch; the website and app screens for it come next.
+Supermarkets, restaurants and cloud kitchens buy through **business accounts**. The backend and the **web business portal** are built on this branch; the mobile app screens come next.
+
+**Web business portal** — `http://localhost:3000/ar/business` (sign in as the demo business buyer below). Linked from the site header ("For business"), footer and account page.
+
+| Page | What it does |
+|---|---|
+| `/business` | Overview: available credit, owed, open orders, credit bar, price list, recent orders. New businesses land on a sign-up form (business details + first branch on a map) and see a "under review" banner until approved. |
+| `/business/order` | Order desk: pick branch and supplier, enter quantities in a product table at contract prices (with quantity tiers and portions left), required options inline, delivery now or scheduled, PO number, pay on account or cash; live server quote with tax and credit left. `?reorder=<orderId>` pre-fills an earlier order. |
+| `/business/orders` | Orders across branches, filter by branch and status, invoice link, "Order again". Order tracking reuses `/orders/<id>`, which now shows branch, PO, tax and invoice. |
+| `/business/invoices`, `/business/invoices/<id>` | Invoice list with overdue status; printable invoice (print → save as PDF). |
+| `/business/statement` | Statement for any date range, printable. |
+| `/business/branches`, `/business/team` | Owners add and edit branches (map pin) and people (role, optional branch limit). |
+
+Colleagues in the same account can open each other's business orders (limited to their branch; viewers read-only).
 
 - **Accounts, branches, people.** A business registers itself (`POST /api/v1/business`) and stays *pending* until staff approve it in the admin under **Customers → Business accounts**. Each account has delivery **branches** and **people** with a role: `owner` (manages everything), `buyer` (orders) or `viewer` (read-only), optionally limited to one branch.
 - **Ordering.** The normal `POST /api/v1/orders` (and `/orders/quote`) with a `branch_id` instead of an `address_id`: the order goes to that branch, carries an optional `po_number`, and allows quantities up to 10,000 per line.

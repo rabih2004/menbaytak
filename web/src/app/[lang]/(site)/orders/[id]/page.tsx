@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { MapView, type MapMarker } from "@/components/site/map";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { Badge, FoodImage, Spinner } from "@/components/ui/misc";
 import { Modal, useToast } from "@/components/ui/overlay";
+import { t } from "@/i18n";
 import { api, ClientApiError } from "@/lib/client";
 import { echo } from "@/lib/echo";
 import { dateTime, lbp, time, usd } from "@/lib/format";
@@ -196,10 +198,22 @@ function Tracking({ id }: { id: string }) {
           {order.discount.amount > 0 && <div className="flex justify-between text-olive-700"><dt>{dict.cart.discount}</dt><dd>−{usd(order.discount.amount)}</dd></div>}
           {order.fulfilment === "delivery" && <div className="flex justify-between"><dt className="text-muted">{dict.cart.deliveryFee}</dt><dd>{usd(order.delivery_fee.amount)}</dd></div>}
           {order.tip.amount > 0 && <div className="flex justify-between"><dt className="text-muted">{dict.cart.tip}</dt><dd>{usd(order.tip.amount)}</dd></div>}
+          {order.tax && order.tax.amount > 0 && <div className="flex justify-between"><dt className="text-muted">{t(dict.business.tax, { rate: order.tax_rate ?? 0 })}</dt><dd>{usd(order.tax.amount)}</dd></div>}
           <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>{dict.cart.total}</dt><dd>{usd(order.total.amount)}</dd></div>
           {order.total_lbp && <p className="text-end text-xs text-muted">≈ {lbp(order.total_lbp, locale)}</p>}
         </dl>
         <p className="text-xs text-muted">{order.payment_method.toUpperCase()} · {order.payment_status}</p>
+        {order.business && (
+          <div className="space-y-1 rounded-2xl bg-sand/60 p-3 text-xs">
+            <p className="font-semibold">{order.business.company} · {order.business.branch}</p>
+            {order.business.po_number && <p>{dict.business.poNumber}: <span className="font-mono">{order.business.po_number}</span></p>}
+            {order.business.invoice && (
+              <Link href={`/${locale}/business/invoices/${order.business.invoice.id}`} className="font-semibold text-brand-700">
+                {dict.business.invoice} {order.business.invoice.number}
+              </Link>
+            )}
+          </div>
+        )}
       </aside>
 
       <CancelModal open={modal === "cancel"} onClose={() => setModal(null)} order={order} onDone={() => { setModal(null); refresh(); }} />

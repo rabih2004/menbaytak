@@ -185,6 +185,16 @@ export type Order = {
   created_at: string;
   delivered_at: string | null;
   cancel_reason: string | null;
+  tax?: Price;
+  tax_rate?: number;
+  business?: {
+    company_id: number;
+    company: string | null;
+    branch_id: number | null;
+    branch: string | null;
+    po_number: string | null;
+    invoice: { id: number; number: string; status: string; balance_due: number; due_at: string | null } | null;
+  };
 };
 
 export type Quote = {
@@ -202,6 +212,89 @@ export type Quote = {
   estimated_minutes: number | null;
   coupon: string | null;
   scheduled_for: string | null;
+  tax?: number;
+  tax_rate?: number;
+  price_list?: string | null;
+  credit_available?: number;
+};
+
+// ---- Business (B2B) ------------------------------------------------------
+
+export type CompanyRole = "owner" | "buyer" | "viewer";
+
+export type Branch = {
+  id: number;
+  name: string;
+  contact_name: string | null;
+  contact_phone: string | null;
+  area: string | null;
+  street: string | null;
+  building: string | null;
+  floor: string | null;
+  directions: string | null;
+  lat: number;
+  lng: number;
+  is_active: boolean;
+};
+
+export type BusinessAccount = {
+  id: number;
+  name: string;
+  type: "supermarket" | "restaurant" | "cloud_kitchen" | "other";
+  status: "pending" | "active" | "suspended";
+  my_role: CompanyRole;
+  can_order: boolean;
+  price_list: string | null;
+  tax_exempt: boolean;
+  credit: {
+    limit: number;
+    owed: number;
+    pending_orders: number;
+    available: number;
+    payment_terms_days: number;
+    has_overdue: boolean;
+  };
+  branches: Branch[];
+};
+
+export type BusinessMember = { id: number; name: string | null; phone: string | null; role: CompanyRole; branch_id: number | null; branch: string | null };
+
+export type BusinessPrices = {
+  price_list: string | null;
+  default_discount_percent: number;
+  prices: Record<string, { catalogue_price: number; price: number; tiers: { min_quantity: number; price: number }[] }>;
+};
+
+export type Invoice = {
+  id: number;
+  number: string;
+  status: "open" | "paid" | "void";
+  total: number;
+  amount_paid: number;
+  balance_due: number;
+  issued_at: string | null;
+  due_at: string | null;
+  overdue: boolean;
+  paid_at: string | null;
+};
+
+export type InvoiceDetail = Invoice & {
+  lines: { description: string; quantity: number; unit_price: number; total: number }[];
+  subtotal: number;
+  discount: number;
+  tax: number;
+  order_id: number | null;
+  company: { name: string; legal_name: string | null; tax_number: string | null };
+};
+
+export type Statement = {
+  company: string;
+  from: string;
+  to: string;
+  opening_balance: number;
+  closing_balance: number;
+  entries: { date: string; type: string | null; description: string | null; debit: number; credit: number; balance: number }[];
+  open_invoices: { number: string; total: number; balance_due: number; due_at: string | null; overdue: boolean }[];
 };
 
 export type Paginated<T> = { data: T[]; meta?: { current_page: number; last_page: number; total: number }; links?: unknown };

@@ -112,6 +112,11 @@ function Account() {
           </Link>
         )}
 
+        <Link href={`/${locale}/business`} className="card flex items-center gap-3 p-4 font-semibold hover:text-brand-700">
+          <Icon name="building" className="text-brand-600" />
+          {dict.business.portal}
+        </Link>
+
         <Button variant="secondary" className="w-full" onClick={signOut}>{dict.nav.signOut}</Button>
         <button
           className="w-full text-center text-sm font-semibold text-rose-600 hover:underline"

@@ -32,6 +32,7 @@ export async function Footer({ locale, dict }: { locale: Locale; dict: Dictionar
           <h3 className="mb-3 text-sm font-bold">{dict.footer.join}</h3>
           <ul className="space-y-2 text-sm text-muted">
             <li><Link href={`/${locale}/kitchen`} className="hover:text-brand-700">{dict.footer.cooks}</Link></li>
+            <li><Link href={`/${locale}/business`} className="hover:text-brand-700">{dict.business.navLink}</Link></li>
             {pageLink("drive-with-us", dict.footer.drivers)}
           </ul>
         </div>

@@ -54,6 +54,11 @@ export function Header() {
             {dict.nav.language}
           </Link>
 
+          <Link href={`/${locale}/business`} className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-sand lg:flex">
+            <Icon name="building" className="size-4.5" />
+            {dict.business.navLink}
+          </Link>
+
           <Link href={`/${locale}/${signedIn ? "orders" : "login"}`} className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-sand sm:flex">
             <Icon name={signedIn ? "receipt" : "user"} className="size-4.5" />
             {signedIn ? dict.nav.orders : dict.nav.signIn}

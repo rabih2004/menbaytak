@@ -119,9 +119,9 @@ class OrderController extends Controller
     /** Full order with live tracking data (driver, ETA, timeline). */
     public function show(Request $request, Order $order): OrderResource
     {
-        $this->authorizeOwner($request, $order);
+        $this->authorizeOwner($request, $order, act: false);
 
-        return (new OrderResource($order->load(['items.options', 'kitchen', 'statusHistory', 'delivery.driver.user', 'delivery.driver.vehicle'])))->as('customer');
+        return (new OrderResource($order->load(['items.options', 'kitchen', 'statusHistory', 'delivery.driver.user', 'delivery.driver.vehicle', 'company', 'branch', 'invoice'])))->as('customer');
     }
 
     public function cancel(Request $request, Order $order): OrderResource
@@ -171,8 +171,21 @@ class OrderController extends Controller
         ]);
     }
 
-    protected function authorizeOwner(Request $request, Order $order): void
+    /**
+     * The person who placed the order, or a colleague in the same business account
+     * (limited to their branch; viewers may look but not act).
+     */
+    protected function authorizeOwner(Request $request, Order $order, bool $act = true): void
     {
-        abort_unless($order->customer_id === $request->user()->id, 404);
+        if ($order->customer_id === $request->user()->id) {
+            return;
+        }
+
+        $member = $order->company_id ? $request->user()->membershipOf($order->company_id) : null;
+
+        abort_unless(
+            $member && ($member->branch_id === null || $member->branch_id === $order->branch_id) && (! $act || $member->role->canOrder()),
+            404,
+        );
     }
 }

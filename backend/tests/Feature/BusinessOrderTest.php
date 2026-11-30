@@ -164,6 +164,18 @@ class BusinessOrderTest extends TestCase
 
         // ---- The business orders list shows it --------------------------------
         $this->getJson("/api/v1/business/{$this->company->id}/orders")->assertOk()->assertJsonPath('data.0.id', $order->id);
+
+        // A colleague sees the order; a viewer can look but not reorder; an outsider cannot see it
+        $colleague = User::create(['name' => 'Lina', 'phone' => '+96170000498', 'phone_verified_at' => now()]);
+        $member = $this->company->memberships()->create(['user_id' => $colleague->id, 'role' => CompanyRole::Buyer]);
+        Sanctum::actingAs($colleague, ['app:customer']);
+        $this->getJson("/api/v1/orders/{$order->id}")->assertOk()->assertJsonPath('data.business.invoice.number', $invoice->number);
+        $this->getJson("/api/v1/orders/{$order->id}/reorder")->assertOk();
+        $member->update(['role' => CompanyRole::Viewer]);
+        $this->getJson("/api/v1/orders/{$order->id}")->assertOk();
+        $this->getJson("/api/v1/orders/{$order->id}/reorder")->assertNotFound();
+        Sanctum::actingAs(User::where('phone', '+96170000301')->first(), ['app:customer']);
+        $this->getJson("/api/v1/orders/{$order->id}")->assertNotFound();
     }
 
     public function test_credit_limit_and_overdue_invoices_block_credit_orders(): void
